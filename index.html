@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>UZMAYDON</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    :root { --p:#10b981; --pd:#059669; --bg:#f3f4f6; --c:#fff; --t:#111827; --m:#6b7280; --d:#ef4444; --b:#e5e7eb; }
+    * { box-sizing:border-box; margin:0; padding:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+    body { background:var(--bg); color:var(--t); padding-bottom:76px; }
+    .hdr { background:linear-gradient(135deg,#065f46,#10b981); color:#fff; padding:12px 16px; position:sticky; top:0; z-index:1000; }
+    .hdr-top { display:flex; justify-content:space-between; align-items:center; }
+    .logo { font-size:19px; font-weight:800; }
+    .loc-btn { background:rgba(255,255,255,.22); border:none; color:#fff; padding:6px 10px; border-radius:16px; font-size:12px; font-weight:600; cursor:pointer; }
+    .loc-st { font-size:12px; opacity:.9; margin-top:4px; }
+    .wrap { max-width:600px; margin:0 auto; padding:12px; }
+    #map-box { border-radius:14px; overflow:hidden; margin-bottom:12px; background:#ddd; box-shadow:0 2px 10px rgba(0,0,0,.08); }
+    #map { width:100%; height:210px; z-index:1; }
+    .map-full #map { height:calc(100vh - 155px); }
+    .inp { width:100%; padding:10px 12px; border-radius:10px; border:1px solid var(--b); background:var(--c); font-size:14px; margin-bottom:8px; outline:none; }
+    .filters { display:flex; gap:6px; overflow-x:auto; padding-bottom:8px; margin-bottom:6px; scrollbar-width:none; }
+    .chip { background:var(--c); border:1px solid var(--b); padding:6px 12px; border-radius:18px; font-size:12px; font-weight:600; color:var(--m); white-space:nowrap; cursor:pointer; }
+    .chip.active { background:var(--p); color:#fff; border-color:var(--p); }
+    .card { background:var(--c); border-radius:14px; overflow:hidden; margin-bottom:12px; border:1px solid var(--b); box-shadow:0 2px 6px rgba(0,0,0,.04); }
+    .banner { height:90px; background:linear-gradient(120deg,#064e3b,#059669); position:relative; display:flex; align-items:center; justify-content:center; color:rgba(255,255,255,.3); font-size:40px; }
+    .b-dist { position:absolute; top:8px; left:8px; background:rgba(0,0,0,.7); color:#fff; padding:3px 9px; border-radius:10px; font-size:11px; font-weight:600; }
+    .b-type { position:absolute; top:8px; right:8px; background:var(--p); color:#fff; padding:3px 9px; border-radius:10px; font-size:11px; font-weight:600; }
+    .body { padding:12px; }
+    .title { font-size:16px; font-weight:700; margin-bottom:3px; }
+    .addr { font-size:12px; color:var(--m); margin-bottom:8px; }
+    .foot { display:flex; justify-content:space-between; align-items:center; border-top:1px solid var(--b); padding-top:9px; gap:6px; flex-wrap:wrap; }
+    .price { font-size:15px; font-weight:800; color:var(--pd); }
+    .btn { background:var(--p); color:#fff; border:none; padding:9px 14px; border-radius:9px; font-size:13px; font-weight:600; cursor:pointer; }
+    .btn-sec { background:#e5e7eb; color:#111827; padding:8px 10px; font-size:12px; text-decoration:none; border-radius:9px; font-weight:600; }
+    .btn-red { background:#fee2e2; color:var(--d); padding:7px 11px; font-size:12px; }
+    .nav { position:fixed; bottom:0; left:0; right:0; background:var(--c); border-top:1px solid var(--b); display:flex; justify-content:space-around; padding:7px 0 9px; z-index:1000; }
+    .nav-b { background:none; border:none; display:flex; flex-direction:column; align-items:center; gap:2px; color:var(--m); font-size:11px; font-weight:600; cursor:pointer; }
+    .nav-b.active { color:var(--pd); }
+    .modal-bg { position:fixed; inset:0; background:rgba(0,0,0,.55); display:none; align-items:flex-end; justify-content:center; z-index:2000; }
+    .modal-bg.open { display:flex; }
+    .modal { background:var(--c); width:100%; max-width:600px; border-radius:18px 18px 0 0; padding:16px; max-height:88vh; overflow-y:auto; }
+    .dates { display:flex; gap:6px; margin-bottom:10px; }
+    .d-btn { flex:1; padding:8px; border-radius:8px; border:1px solid var(--b); background:var(--c); font-size:12px; font-weight:600; cursor:pointer; }
+    .d-btn.sel { background:#ecfdf5; border-color:var(--p); color:var(--pd); }
+    .slots { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-bottom:10px; }
+    .s-btn { padding:8px 4px; border-radius:8px; border:1px solid var(--b); background:var(--c); font-size:12px; font-weight:600; cursor:pointer; }
+    .s-btn.sel { background:var(--p); color:#fff; border-color:var(--p); }
+    .s-btn.busy { background:#fee2e2; color:#b91c1c; text-decoration:line-through; cursor:not-allowed; }
+    .toast { position:fixed; top:66px; left:50%; transform:translateX(-50%); background:#111827; color:#fff; padding:9px 16px; border-radius:10px; font-size:12px; font-weight:600; z-index:3000; display:none; }
+    .box { background:var(--c); padding:14px; border-radius:14px; border:1px solid var(--b); margin-bottom:12px; }
+  </style>
+</head>
+<body>
+  <header class="hdr">
+    <div class="hdr-top">
+      <div class="logo">⚽ UZMAYDON</div>
+      <button class="loc-btn" onclick="detectLoc()">📍 Joylashuv</button>
+    </div>
+    <div class="loc-st" id="locSt">Toshkent bo'yicha ko'rsatilmoqda</div>
+  </header>
+  <div class="toast" id="toast"></div>
+
+  <main class="wrap">
+    <div id="map-box"><div id="map"></div></div>
+
+    <div id="sec-home">
+      <input class="inp" id="q" placeholder="🔍 Stadion nomi yoki manzil..." oninput="renderStadiums()" />
+      <div class="filters">
+        <button class="chip active" onclick="setF('all',this)">Hammasi</button>
+        <button class="chip" onclick="setF('5x5',this)">5x5</button>
+        <button class="chip" onclick="setF('7x7',this)">7x7</button>
+        <button class="chip" onclick="setF('Yopiq',this)">Yopiq</button>
+        <button class="chip" onclick="setF('cheap',this)">💸 Arzon</button>
+      </div>
+      <div id="list"></div>
+    </div>
+
+    <div id="sec-book" style="display:none;">
+      <h3 style="margin-bottom:10px;">🎫 Mening bronlarim</h3>
+      <div id="bList"></div>
+    </div>
+
+    <div id="sec-admin" style="display:none;">
+      <div id="admin-lock" class="box">
+        <h3 style="margin-bottom:8px;">🔐 Admin Panel</h3>
+        <p style="font-size:12px;color:var(--m);margin-bottom:10px;">Standart PIN: <b>7777</b></p>
+        <input type="password" class="inp" id="pinInp" placeholder="PIN kodni kiriting" />
+        <button class="btn" style="width:100%;" onclick="unlockAdmin()">Kirish</button>
+      </div>
+
+      <div id="admin-panel" style="display:none;">
+        <div class="box">
+          <h3 style="margin-bottom:10px;">➕ Yangi stadion qo‘shish</h3>
+          <input class="inp" id="aName" placeholder="Stadion nomi (masalan: Chilonzor Arena)" />
+          <input class="inp" id="aAddr" placeholder="Manzil (tuman, ko'cha)" />
+          <div style="display:flex;gap:6px;">
+            <select class="inp" id="aSize"><option value="5x5">5x5</option><option value="7x7">7x7</option><option value="11x11">11x11</option></select>
+            <select class="inp" id="aCov"><option value="true">Yopiq zal</option><option value="false">Ochiq maydon</option></select>
+          </div>
+          <input type="number" class="inp" id="aPrice" placeholder="Soatlik narxi (masalan: 150000)" />
+          <div style="display:flex;gap:6px;">
+            <input type="number" step="any" class="inp" id="aLat" placeholder="Lat (41.3111)" />
+            <input type="number" step="any" class="inp" id="aLng" placeholder="Lng (69.2797)" />
+          </div>
+          <button type="button" class="btn-sec" style="width:100%;margin-bottom:8px;border:none;cursor:pointer;" onclick="fillMyCoords()">📍 Hozirgi joylashuvimni koordinataga qo‘yish</button>
+          <button class="btn" style="width:100%;" onclick="addStadium()">✅ Stadionni qo‘shish</button>
+        </div>
+
+        <div class="box">
+          <h3 style="margin-bottom:8px;">🏟️ Mavjud stadionlar</h3>
+          <div id="aStadiums"></div>
+        </div>
+
+        <div class="box">
+          <h3 style="margin-bottom:8px;">📋 Barcha bronlar</h3>
+          <div id="aBookings"></div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div class="modal-bg" id="modal">
+    <div class="modal">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <div><h3 id="mTitle"></h3><b id="mPrice" style="font-size:13px;color:var(--pd);"></b></div>
+        <button class="btn-sec" style="border:none;cursor:pointer;" onclick="closeM()">✕</button>
+      </div>
+      <div class="dates" id="mDates"></div>
+      <div class="slots" id="mSlots"></div>
+      <input class="inp" id="uName" placeholder="Ismingiz" />
+      <input class="inp" id="uPhone" type="tel" value="+998 " placeholder="+998 90 123 45 67" />
+      <button class="btn" style="width:100%;padding:12px;" onclick="confirmB()">✅ Band qilish</button>
+    </div>
+  </div>
+
+  <nav class="nav">
+    <button class="nav-b active" onclick="goTab('home',this)"><span>🏟️</span><span>Stadionlar</span></button>
+    <button class="nav-b" onclick="goTab('map',this)"><span>🗺️</span><span>Xarita</span></button>
+    <button class="nav-b" onclick="goTab('book',this)"><span>🎫</span><span>Bronlar</span></button>
+    <button class="nav-b" onclick="goTab('admin',this)"><span>⚙️</span><span>Admin</span></button>
+  </nav>
+
+  <script>
+    if (window.Telegram && window.Telegram.WebApp) {
+      window.Telegram.WebApp.ready();
+      window.Telegram.WebApp.expand();
+    }
+
+    const SUPABASE_URL = "";
+    const SUPABASE_KEY = "";
+    const ADMIN_PIN = "7777";
+
+    const mem = {};
+    function getS(k, d) {
+      try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }
+      catch(e) { return mem[k] !== undefined ? mem[k] : d; }
+    }
+    function setS(k, v) {
+      mem[k] = v;
+      try { localStorage.setItem(k, JSON.stringify(v)); } catch(e) {}
+    }
+
+    const defaultStadiums = [
+      { id:1, name:"Bunyodkor Mini-Arena", address:"Chilonzor tumani", size:"5x5", covered:true, price:150000, lat:41.2858, lng:69.2036, preBooked:["18:00","20:00"] },
+      { id:2, name:"Olimpiya Stadion", address:"Yunusobod tumani", size:"7x7", covered:false, price:180000, lat:41.3455, lng:69.2845, preBooked:["19:00","21:00"] },
+      { id:3, name:"Do'stlik Arena", address:"Yakkasaroy tumani", size:"5x5", covered:false, price:110000, lat:41.2921, lng:69.2610, preBooked:["17:00"] }
+    ];
+
+    let stadiums = getS('uzm_stadiums', defaultStadiums);
+    let userLat = 41.3111, userLng = 69.2797, filter = 'all';
+    let map = null, layer = null, uMark = null;
+    let selSt = null, selDate = "", selSlot = "";
+    const slots = ["16:00","17:00","18:00","19:00","20:00","21:00","22:00","23:00"];
+
+    function dist(a,b,c,d){
+      const R=6371, dl=(c-a)*Math.PI/180, dn=(d-b)*Math.PI/180;
+      const x=Math.sin(dl/2)**2 + Math.cos(a*Math.PI/180)*Math.cos(c*Math.PI/180)*Math.sin(dn/2)**2;
+      return R*2*Math.atan2(Math.sqrt(x),Math.sqrt(1-x));
+    }
+    function fmt(n){ return Number(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g," ")+" so'm"; }
+    function toast(m){ const t=document.getElementById("toast"); t.innerText=m; t.style.display="block"; setTimeout(()=>t.style.display="none",2800); }
+
+    function initMap(){
+      if (typeof L === 'undefined') {
+        document.getElementById("map").innerHTML = "<div style='padding:20px;text-align:center;color:#555;'>Xarita yuklanmadi (Google Maps tugmasidan foydalaning)</div>";
+        return;
+      }
+      map = L.map('map').setView([userLat, userLng], 12);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution:'© OSM' }).addTo(map);
+      layer = L.layerGroup().addTo(map);
+    }
+
+    function detectLoc(){
+      const st = document.getElementById("locSt");
+      st.innerText = "📍 Joylashuv aniqlanmoqda...";
+      if (!navigator.geolocation) { st.innerText = "📍 Standart: Toshkent"; return; }
+      navigator.geolocation.getCurrentPosition(p => {
+        userLat = p.coords.latitude; userLng = p.coords.longitude;
+        st.innerText = "📍 Joylashuvingiz aniqlandi";
+        if (map) map.setView([userLat, userLng], 13);
+        renderStadiums();
+      }, () => { st.innerText = "📍 GPS ruxsati yo'q (Toshkent)"; }, { timeout:6000 });
+    }
+
+    function setF(f, b){
+      filter = f;
+      document.querySelectorAll('.chip').forEach(c=>c.classList.remove('active'));
+      b.classList.add('active');
+      renderStadiums();
+    }
+
+    function renderStadiums(){
+      const q = document.getElementById("q").value.toLowerCase();
+      let list = stadiums.map(s=>({...s, d:dist(userLat,userLng,s.lat,s.lng)})).filter(s=>{
+        if (!s.name.toLowerCase().includes(q) && !s.address.toLowerCase().includes(q)) return false;
+        if (filter==='5x5') return s.size==='5x5';
+        if (filter==='7x7') return s.size==='7x7';
+        if (filter==='Yopiq') return s.covered===true;
+        return true;
+      });
+      if (filter==='cheap') list.sort((a,b)=>a.price-b.price); else list.sort((a,b)=>a.d-b.d);
+
+      if (map && layer) {
+        layer.clearLayers();
+        if (uMark) map.removeLayer(uMark);
+        uMark = L.circleMarker([userLat,userLng],{radius:7,fillColor:"#2563eb",color:"#fff",weight:2,fillOpacity:1}).addTo(map).bindPopup("Siz");
+        list.forEach(s => {
+          L.marker([s.lat,s.lng]).addTo(layer).bindPopup(`<b>${s.name}</b><br>${fmt(s.price)}<br><button onclick="openM(${s.id})" style="margin-top:4px;padding:4px 8px;background:#10b981;color:#fff;border:none;border-radius:5px;">Band qilish</button>`);
+        });
+      }
+
+      document.getElementById("list").innerHTML = list.length ? list.map(s=>`
+        <div class="card">
+          <div class="banner">⚽
+            <span class="b-dist">📍 ${s.d.toFixed(1)} km</span>
+            <span class="b-type">${s.size} • ${s.covered?'Yopiq':'Ochiq'}</span>
+          </div>
+          <div class="body">
+            <div class="title">${s.name}</div>
+            <div class="addr">${s.address}</div>
+            <div class="foot">
+              <div class="price">${fmt(s.price)}</div>
+              <div style="display:flex;gap:6px;">
+                <a class="btn-sec" href="https://maps.google.com/?q=${s.lat},${s.lng}" target="_blank">🗺️ Xarita</a>
+                <button class="btn" onclick="openM(${s.id})">Band qilish</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `).join('') : "<div style='text-align:center;padding:30px;color:#6b7280;'>Stadion topilmadi</div>";
+    }
+
+    function openM(id){
+      selSt = stadiums.find(s=>s.id===id);
+      if (!selSt) return;
+      selSlot = "";
+      document.getElementById("mTitle").innerText = selSt.name;
+      document.getElementById("mPrice").innerText = fmt(selSt.price) + " / soat";
+      const lbls=["Bugun","Ertaga","Indinga"], ds=[];
+      for(let i=0;i<3;i++){ const d=new Date(); d.setDate(d.getDate()+i); ds.push({l:`${lbls[i]} (${d.getDate()}.${d.getMonth()+1})`,v:d.toISOString().split('T')[0]}); }
+      selDate = ds[0].v;
+      document.getElementById("mDates").innerHTML = ds.map((d,i)=>`<button class="d-btn ${i===0?'sel':''}" onclick="selD('${d.v}',this)">${d.l}</button>`).join('');
+      renderSlots();
+      document.getElementById("modal").classList.add("open");
+    }
+    function closeM(){ document.getElementById("modal").classList.remove("open"); }
+    function selD(v,b){ selDate=v; selSlot=""; document.querySelectorAll('.d-btn').forEach(x=>x.classList.remove('sel')); b.classList.add('sel'); renderSlots(); }
+
+    function renderSlots(){
+      const bs = getS('uzm_bookings',[]);
+      const taken = new Set([...(selSt.preBooked||[]), ...bs.filter(b=>b.sid===selSt.id && b.date===selDate).map(b=>b.time)]);
+      document.getElementById("mSlots").innerHTML = slots.map(t=>{
+        const busy = taken.has(t);
+        return `<button class="s-btn ${busy?'busy':''}" ${busy?'disabled':`onclick="selT('${t}',this)"`}>${t}</button>`;
+      }).join('');
+    }
+    function selT(t,b){ selSlot=t; document.querySelectorAll('.s-btn').forEach(x=>x.classList.remove('sel')); b.classList.add('sel'); }
+
+    function confirmB(){
+      const name = document.getElementById("uName").value.trim();
+      const phone = document.getElementById("uPhone").value.trim();
+      if(!selSlot) return toast("Soatni tanlang!");
+      if(!name || phone.length<9) return toast("Ism va raqamni kiriting!");
+      const bs = getS('uzm_bookings',[]);
+      bs.unshift({ id:Date.now(), sid:selSt.id, sname:selSt.name, price:selSt.price, date:selDate, time:selSlot, name, phone });
+      setS('uzm_bookings', bs);
+      closeM(); toast("✅ Band qilindi!"); renderBookings();
+    }
+
+    function renderBookings(){
+      const bs = getS('uzm_bookings',[]);
+      document.getElementById("bList").innerHTML = bs.length ? bs.map(b=>`
+        <div class="card"><div class="body">
+          <div class="title">${b.sname}</div>
+          <div class="addr">📅 ${b.date} • 🕒 ${b.time} • 👤 ${b.name} (${b.phone})</div>
+          <div class="foot"><div class="price">${fmt(b.price)}</div><button class="btn btn-red" onclick="delB(${b.id})">Bekor qilish</button></div>
+        </div></div>
+      `).join('') : "<div style='text-align:center;padding:30px;color:#6b7280;'>Bronlar yo'q</div>";
+    }
+    function delB(id){ setS('uzm_bookings', getS('uzm_bookings',[]).filter(b=>b.id!==id)); renderBookings(); renderAdmin(); toast("Bekor qilindi"); }
+
+    function unlockAdmin(){
+      if(document.getElementById("pinInp").value === ADMIN_PIN){
+        document.getElementById("admin-lock").style.display="none";
+        document.getElementById("admin-panel").style.display="block";
+        renderAdmin();
+      } else toast("❌ PIN noto'g'ri!");
+    }
+    function fillMyCoords(){
+      if(!navigator.geolocation) return toast("GPS yo'q");
+      navigator.geolocation.getCurrentPosition(p=>{
+        document.getElementById("aLat").value = p.coords.latitude.toFixed(6);
+        document.getElementById("aLng").value = p.coords.longitude.toFixed(6);
+        toast("📍 Koordinata olindi!");
+      }, ()=>toast("GPS ruxsati berilmadi"));
+    }
+    function addStadium(){
+      const name=document.getElementById("aName").value.trim();
+      const addr=document.getElementById("aAddr").value.trim();
+      const size=document.getElementById("aSize").value;
+      const cov=document.getElementById("aCov").value==='true';
+      const price=Number(document.getElementById("aPrice").value);
+      const lat=parseFloat(document.getElementById("aLat").value)||userLat;
+      const lng=parseFloat(document.getElementById("aLng").value)||userLng;
+      if(!name || !price) return toast("Nom va narxni kiriting!");
+      stadiums.unshift({ id:Date.now(), name, address:addr||"O'zbekiston", size, covered:cov, price, lat, lng, preBooked:[] });
+      setS('uzm_stadiums', stadiums);
+      document.getElementById("aName").value=""; document.getElementById("aAddr").value=""; document.getElementById("aPrice").value="";
+      toast("✅ Stadion qo'shildi!"); renderStadiums(); renderAdmin();
+    }
+    function delSt(id){
+      stadiums = stadiums.filter(s=>s.id!==id);
+      setS('uzm_stadiums', stadiums);
+      renderStadiums(); renderAdmin(); toast("O'chirildi");
+    }
+    function renderAdmin(){
+      document.getElementById("aStadiums").innerHTML = stadiums.map(s=>`
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #eee;">
+          <div><b>${s.name}</b><br><small style="color:#6b7280;">${s.size} • ${fmt(s.price)}</small></div>
+          <button class="btn btn-red" onclick="delSt(${s.id})">O'chirish</butt
