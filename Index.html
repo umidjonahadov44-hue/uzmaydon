@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>UZMAYDON — Futbol maydonlarini bron qilish</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    :root {
+      --primary: #10b981;
+      --primary-dark: #059669;
+      --bg: #f3f4f6;
+      --card: #ffffff;
+      --text: #111827;
+      --muted: #6b7280;
+      --danger: #ef4444;
+      --border: #e5e7eb;
+    }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      padding-bottom: 76px;
+    }
+    .header {
+      background: linear-gradient(135deg, #065f46, #10b981);
+      color: white;
+      padding: 14px 16px;
+      position: sticky;
+      top: 0;
+      z-index: 1000;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    }
+    .header-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .logo {
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .loc-btn {
+      background: rgba(255,255,255,0.2);
+      border: none;
+      color: white;
+      padding: 6px 10px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .loc-status {
+      font-size: 12px;
+      opacity: 0.9;
+      margin-top: 6px;
+    }
+    .container {
+      max-width: 600px;
+      margin: 0 auto;
+      padding: 12px;
+    }
+    #map-wrapper {
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+      margin-bottom: 12px;
+      background: #e5e7eb;
+      position: relative;
+    }
+    #map {
+      width: 100%;
+      height: 220px;
+      z-index: 1;
+    }
+    .map-fullscreen #map {
+      height: calc(100vh - 160px);
+    }
+    .search-box {
+      width: 100%;
+      padding: 11px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      font-size: 14px;
+      margin-bottom: 10px;
+      outline: none;
+    }
+    .search-box:focus {
+      border-color: var(--primary);
+    }
+    .filters {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 8px;
+      margin-bottom: 8px;
+      scrollbar-width: none;
+    }
+    .filters::-webkit-scrollbar { display: none; }
+    .chip {
+      background: var(--card);
+      border: 1px solid var(--border);
+      padding: 7px 14px;
+      border-radius: 20px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--muted);
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .chip.active {
+      background: var(--primary);
+      color: white;
+      border-color: var(--primary);
+    }
+    .card {
+      background: var(--card);
+      border-radius: 16px;
+      overflow: hidden;
+      margin-bottom: 14px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+      border: 1px solid var(--border);
+    }
+    .card-banner {
+      height: 110px;
+      background: linear-gradient(120deg, #064e3b, #059669);
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: rgba(255,255,255,0.25);
+      font-size: 48px;
+    }
+    .badge-distance {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      background: rgba(0,0,0,0.7);
+      color: white;
+      padding: 4px 10px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .badge-type {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      background: var(--primary);
+      color: white;
+      padding: 4px 10px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .card-body {
+      padding: 14px;
+    }
+    .card-title-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 4px;
+    }
+    .card-title {
+      font-size: 17px;
+      font-weight: 700;
+    }
+    .rating {
+      font-size: 13px;
+      font-weight: 700;
+      color: #f59e0b;
+    }
+    .card-address {
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+    .amenities {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    .amenity {
+      background: #f3f4f6;
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      color: #374151;
+    }
+    .card-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-top: 1px solid var(--border);
+      padding-top: 10px;
+    }
+    .price {
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--primary-dark);
+    }
+    .price span {
+      font-size: 12px;
+      font-weight: 400;
+      color: var(--muted);
+    }
+    .btn {
+      background: var(--primary);
+      color: white;
+      border: none;
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn:active {
+      transform: scale(0.97);
+    }
+    .btn-danger {
+      background: #fee2e2;
+      color: var(--danger);
+      padding: 7px 12px;
+      font-size: 12px;
+    }
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: var(--card);
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-around;
+      padding: 8px 0 10px;
+      z-index: 1000;
+    }
+    .nav-item {
+      background: none;
+      border: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .nav-item.active {
+      color: var(--primary-dark);
+    }
+    .nav-icon {
+      font-size: 20px;
+    }
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.55);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 2000;
+    }
+    .modal-overlay.open {
+      display: flex;
+    }
+    .modal {
+      background: var(--card);
+      width: 100%;
+      max-width: 600px;
+      border-radius: 20px 20px 0 0;
+      padding: 18px;
+      max-height: 90vh;
+      overflow-y: auto;
+      animation: slideUp 0.25s ease;
+    }
+    @keyframes slideUp {
+      from { transform: translateY(100%); }
+      to { transform: translateY(0); }
+    }
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+    .close-btn {
+      background: #f3f4f6;
+      border: none;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      font-size: 18px;
+      cursor: pointer;
+    }
+    .section-label {
+      font-size: 13px;
+      font-weight: 700;
+      margin: 12px 0 8px;
+      color: #374151;
+    }
+    .dates-row {
+      display: flex;
+      gap: 8px;
+    }
+    .date-btn {
+      flex: 1;
+      padding: 8px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .date-btn.selected {
+      background: #ecfdf5;
+      border-color: var(--primary);
+      color: var(--primary-dark);
+    }
+    .slots-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+    .slot-btn {
+      padding: 9px 4px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .slot-btn.selected {
+      background: var(--primary);
+      color: white;
+      border-color: var(--primary);
+    }
+    .slot-btn.booked {
+      background: #fee2e2;
+      color: #b91c1c;
+      border-color: #fecaca;
+      text-decoration: line-through;
+      cursor: not-allowed;
+    }
+    .input-field {
+      width: 100%;
+      padding: 11px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      font-size: 14px;
+      margin-bottom: 10px;
+      outline: none;
+    }
+    .empty-state {
+      text-align: center;
+      padding: 40px 20px;
+      color: var(--muted);
+    }
+    .toast {
+      position: fixed;
+      top: 70px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #111827;
+      color: white;
+      padding: 10px 18px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 600;
+      z-index: 3000;
+      display: none;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+    }
+  </style>
+</head>
+<body>
+  <header class="header">
+    <div class="header-top">
+      <div class="logo">⚽ UZMAYDON</div>
+      <button class="loc-btn" onclick="detectLocation()">📍 Joylashuvni yangilash</button>
+    </div>
+    <div class="loc-status" id="locStatus">Joylashuv aniqlanmoqda...</div>
+  </header>
+  <div class="toast" id="toast"></div>
+  <main class="container">
+    <div id="map-wrapper">
+      <div id="map"></div>
+    </div>
+    <div id="home-section">
+      <input type="text" class="search-box" id="searchInput" placeholder="🔍 Stadion nomi yoki manzilini yozing..." oninput="renderStadiums()" />
+      <div class="filters">
+        <button class="chip active" onclick="setFilter('all', this)">Hammasi</button>
+        <button class="chip" onclick="setFilter('5x5', this)">5x5 Mini</button>
+        <button class="chip" onclick="setFilter('7x7', this)">7x7</button>
+        <button class="chip" onclick="setFilter('Yopiq', this)">Yopiq zal</button>
+        <button class="chip" onclick="setFilter('cheap', this)">💸 Eng arzon</button>
+      </div>
+      <div id="stadiumList"></div>
+    </div>
+    <div id="bookings-section" style="display: none;">
+      <h3 style="margin-bottom: 12px;">🎫 Mening bronlarim</h3>
+      <div id="bookingsList"></div>
+    </div>
+  </main>
+  <div class="modal-overlay" id="bookingModal">
+    <div class="modal">
+      <div class="modal-header">
+        <div>
+          <h3 id="modalTitle">Stadion nomi</h3>
+          <p id="modalPrice" style="font-size: 13px; color: var(--primary-dark); font-weight: 700;"></p>
+        </div>
+        <button class="close-btn" onclick="closeModal()">×</button>
+      </div>
+      <div class="section-label">1. Sanani tanlang:</div>
+      <div class="dates-row" id="datesRow"></div>
+      <div class="section-label">2. Bo‘sh soatni tanlang:</div>
+      <div class="slots-grid" id="slotsGrid"></div>
+      <div class="section-label">3. Ma’lumotlaringiz:</div>
+      <input type="text" class="input-field" id="userName" placeholder="Ismingiz (masalan: Sardor)" />
+      <input type="tel" class="input-field" id="userPhone" placeholder="+998 90 123 45 67" value="+998 " />
+      <button class="btn" style="width: 100%; padding: 13px; font-size: 15px;" onclick="confirmBooking()">
+        ✅ Band qilishni tasdiqlash
+      </button>
+    </div>
+  </div>
+  <nav class="bottom-nav">
+    <button class="nav-item active" onclick="switchTab('home', this)">
+      <span class="nav-icon">🏟️</span>
+      <span>Stadionlar</span>
+    </button>
+    <button class="nav-item" onclick="switchTab('map', this)">
+      <span class="nav-icon">🗺️</span>
+      <span>Xarita</span>
+    </button>
+    <button class="nav-item" onclick="switchTab('bookings', this)">
+      <span class="nav-icon">🎫</span>
+      <span>Bronlarim</span>
+    </button>
+  </nav>
+  <script>
+    if (window.Telegram && window.Telegram.WebApp) {
+      window.Telegram.WebApp.ready();
+      window.Telegram.WebApp.expand();
+    }
+    let userLat = 41.3111;
+    let userLng = 69.2797;
+    let currentFilter = 'all';
+    let map = null;
+    let markersLayer = null;
+    let userMarker = null;
+    let stadiums = [
+      {
+        id: 1,
+        name: "Bunyodkor Mini-Arena",
+        address: "Chilonzor tumani, Bunyodkor ko'chasi",
+        size: "5x5",
+        covered: true,
+        price: 150000,
+        rating: 4.9,
+        lat: 41.2858,
+        lng: 69.2036,
+        amenities: ["Yopiq zal", "Dush", "Avtoturargoh"],
+        preBooked: ["18:00", "20:00"]
+      },
+      {
+        id: 2,
+        name: "Olimpiya Stadion",
+        address: "Yunusobod tumani, Amir Temur shoh ko'chasi",
+        size: "7x7",
+        covered: false,
+        price: 180000,
+        rating: 4.7,
+        lat: 41.3455,
+        lng: 69.2845,
+        amenities: ["Ochiq maydon", "Yoritish", "Kiyinish xonasi"],
+        preBooked: ["19:00", "21:00"]
+      },
+      {
+        id: 3,
+        name: "Do'stlik Futbol Markazi",
+        address: "Yakkasaroy tumani, Shota Rustaveli",
+        size: "5x5",
+        covered: false,
+        price: 110000,
+        rating: 4.5,
+        lat: 41.2921,
+        lng: 69.2610,
+        amenities: ["Arzon narx", "Yangi chim", "Suv"],
+        preBooked: ["17:00"]
+      },
+      {
+        id: 4,
+        name: "Sergeli Pro Arena",
+        address: "Sergeli tumani, Yangi Sergeli ko'chasi",
+        size: "7x7",
+        covered: true,
+        price: 140000,
+        rating: 4.8,
+        lat: 41.2275,
+        lng: 69.2185,
+        amenities: ["Yopiq zal", "Issiq dush", "Kafe"],
+        preBooked: ["20:00", "22:00"]
+      },
+      {
+        id: 5,
+        name: "Mirzo Ulug'bek Field",
+        address: "Buyuk Ipak Yo'li metrosi yaqinida",
+        size: "5x5",
+        covered: true,
+        price: 160000,
+        rating: 4.9,
+        lat: 41.3264,
+        lng: 69.3282,
+        amenities: ["Yopiq zal", "Dush", "Wi-Fi"],
+        preBooked: ["18:00", "19:00"]
+      }
+    ];
+    const timeSlots = ["16:00", "17:00", "18:00", "19:00", "20:00", "21:00", "22:00", "23:00"];
+    let selectedStadium = null;
+    let selectedDate = "";
+    let selectedSlot = "";
+    function getDistance(lat1, lon1, lat2, lon2) {
+      const R = 6371;
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLon = (lon2 - lon1) * Math.PI / 180;
+      const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                Math.sin(dLon / 2) * Math.sin(dLon / 2);
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+    function formatPrice(num) {
+      return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ") + " so'm";
+    }
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.innerText = msg;
+      t.style.display = "block";
+      setTimeout(() => { t.style.display = "none"; }, 3000);
+    }
+    function initMap() {
+      if (typeof L === 'undefined') return;
+      map = L.map('map').setView([userLat, userLng], 12);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap'
+      }).addTo(map);
+      markersLayer = L.layerGroup().addTo(map);
+    }
+    function detectLocation() {
+      const statusEl = document.getElementById("locStatus");
+      statusEl.innerText = "📍 Joylashuvingiz aniqlanmoqda...";
+      if (!navigator.geolocation) {
+        statusEl.innerText = "📍 Standart joylashuv: Toshkent";
+        renderStadiums();
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          userLat = pos.coords.latitude;
+          userLng = pos.coords.longitude;
+          statusEl.innerText = "📍 Sizning joylashuvingiz aniqlandi";
+          const distFromTashkent = getDistance(userLat, userLng, 41.3111, 69.2797);
+          if (distFromTashkent > 35) {
+            const offsets = [
+              { dLat: 0.008, dLng: 0.006 },
+              { dLat: -0.011, dLng: 0.009 },
+              { dLat: 0.004, dLng: -0.012 },
+              { dLat: -0.015, dLng: -0.007 },
+              { dLat: 0.018, dLng: 0.014 }
+            ];
+            stadiums.forEach((s, idx) => {
+              s.lat = userLat + offsets[idx].dLat;
+              s.lng = userLng + offsets[idx].dLng;
+              s.address = "Sizning hududingiz (Demo namuna)";
+            });
+            showToast("Sizning hududingiz atrofidagi demo maydonlar chiqarildi!");
+          }
+          if (map) {
+            map.setView([userLat, userLng], 13);
+          }
+          renderStadiums();
+        },
+        () => {
+          statusEl.innerText = "📍 GPS ruxsati berilmadi (Toshkent ko'rsatilmoqda)";
+          renderStadiums();
+        },
+        { enableHighAccuracy: true, timeout: 7000 }
+      );
+    }
+    function setFilter(filter, btn) {
+      currentFilter = filter;
+      document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+      btn.classList.add('active');
+      renderStadiums();
+    }
+    function renderStadiums() {
+      const search = document.getElementById("searchInput").value.toLowerCase();
+      const listEl = document.getElementById("stadiumList");
+      let filtered = stadiums.map(s => ({
+        ...s,
+        distance: getDistance(userLat, userLng, s.lat, s.lng)
+      })).filter(s => {
+        const matchSearch = s.name.toLowerCase().includes(search) || s.address.toLowerCase().includes(search);
+        if (!matchSearch) return false;
+        if (currentFilter === '5x5') return s.size === '5x5';
+        if (currentFilter === '7x7') return s.size === '7x7';
+        if (currentFilter === 'Yopiq') return s.covered === true;
+        return true;
+      });
+      if (currentFilter === 'cheap') {
+        filtered.sort((a, b) => a.price - b.price);
+      } else {
+        filtered.sort((a, b) => a.distance - b.distance);
+      }
+      if (map && markersLayer) {
+        markersLayer.clearLayers();
+        if (userMarker) map.removeLayer(userMarker);
+        userMarker = L.circleMarker([userLat, userLng], {
+          radius: 8,
+          fillColor: "#2563eb",
+          color: "#ffffff",
+          weight: 3,
+          fillOpacity: 1
+        }).addTo(map).bindPopup("<b>Siz shu yerdasiz</b>");
+        filtered.forEach(s => {
+          const marker = L.marker([s.lat, s.lng]).addTo(markersLayer);
+          marker.bindPopup(`
+            <b>${s.name}</b><br>
+            ${s.distance.toFixed(1)} km • ${formatPrice(s.price)}<br>
+            <button onclick="openBooking(${s.id})" style="margin-top:6px;padding:4px 8px;background:#10b981;color:#fff;border:none;border-radius:6px;cursor:pointer;">Band qilish</button>
+          `);
+        });
+      }
+      if (filtered.length === 0) {
+        listEl.innerHTML = `<div class="empty-state">Hech qanday stadion topilmadi 😕</div>`;
+        return;
+      }
+      listEl.innerHTML = filtered.map(s => `
+        <div class="card">
+          <div class="card-banner">
+            ⚽
+            <span class="badge-distance">📍 ${s.distance.toFixed(1)} km</span>
+            <span class="badge-type">${s.size} • ${s.covered ? 'Yopiq' : 'Ochiq'}</span>
+          </div>
+          <div class="card-body">
+            <div class="card-title-row">
+              <div class="card-title">${s.name}</div>
+              <div class="rating">★ ${s.rating}</div>
+            </div>
+            <div class="card-address">${s.address}</div>
+            <div class="amenities">
+              ${s.amenities.map(a => `<span class="amenity">${a}</span>`).join('')}
+            </div>
+            <div class="card-footer">
+              <div class="price">${formatPrice(s.price)} <span>/ soat</span></div>
+              <button class="btn" onclick="openBooking(${s.id})">Band qilish</button>
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+    function getBookings() {
+      return JSON.parse(localStorage.getItem('uzmaydon_bookings') || '[]');
+    }
+    function saveBookings(list) {
+      localStorage.setItem('uzmaydon_bookin
